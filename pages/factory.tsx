@@ -105,7 +105,7 @@ function CreateTokenForm({props}: { props: CreateTokenFormProps }) {
                 disabled={submitPending}
             />
             {denomError &&
-                <Text fontSize={'$sm'} color={'$red300'} attributes={{marginTop: '$1'}}>{denomError}</Text>
+                <Text fontSize={'$sm'} color={'$red300'} attributes={{marginTop: '$2'}}>{denomError}</Text>
             }
             <Callout
                 attributes={{

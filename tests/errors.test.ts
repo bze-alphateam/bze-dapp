@@ -18,7 +18,7 @@ describe("prettyError", () => {
         expect(prettyError(raw)).toContain(expected);
     });
 
-    const NAME_RULE = "The name must start with a letter, be 3 to 44 characters long and use only letters, digits, `:`, `.` and `-`.";
+    const NAME_RULE = 'The name must start with a letter, be 3 to 44 characters long and use only letters, digits, ":", "." and "-".';
 
     it.each([
         "failed to execute message; message index: 0: my_token: invalid subdenom",
