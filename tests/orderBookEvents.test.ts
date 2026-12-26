@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from "vitest";
-import {blockChangesMarket, getMarketOrderEvents, newMarketBlockHandler} from "../services/listener/orderBookEvents";
+import {newMarketBlockHandler} from "../services/listener/orderBookEvents";
 import {newBlockV830} from "./fixtures/newBlockV830";
 
 const FMC_MARKET = "factory/bze1p69yhn073fcz36dctksrf7ekdgjnuy47mel4sh/ufmc/ubze";
@@ -27,24 +27,28 @@ const v830Frame = (txResults: any[], key = "tx_results", blockEvents: any[] = []
     },
 });
 
+// true when the handler of the market signals a change for the frame
+const blockChangesMarket = (frame: any, marketId: string): boolean => {
+    const onChanged = vi.fn();
+    newMarketBlockHandler(marketId, onChanged)(frame);
+
+    return onChanged.mock.calls.length > 0;
+};
+
 const ORDER_TYPES = ["OrderSavedEvent", "OrderExecutedEvent", "OrderCanceledEvent", "OrderAmendedEvent", "OrderMessageRefundedEvent"];
 
-describe("getMarketOrderEvents", () => {
+describe("newMarketBlockHandler matching", () => {
     it("finds the tx events of a real mainnet v8.3.0 frame for each market", () => {
-        const fmc = getMarketOrderEvents(newBlockV830, FMC_MARKET);
-        const ibc = getMarketOrderEvents(newBlockV830, IBC_MARKET);
-
-        expect(fmc).toHaveLength(3);
-        expect(ibc).toHaveLength(3);
-        expect(fmc.every((e) => e.type === "bze.tradebin.OrderCanceledEvent")).toBe(true);
-        expect(getMarketOrderEvents(newBlockV830, "ubze/uother")).toHaveLength(0);
+        expect(blockChangesMarket(newBlockV830, FMC_MARKET)).toBe(true);
+        expect(blockChangesMarket(newBlockV830, IBC_MARKET)).toBe(true);
+        expect(blockChangesMarket(newBlockV830, "ubze/uother")).toBe(false);
     });
 
     it.each(ORDER_TYPES)("matches a v8.3.0 %s of the market and not of another market", (type) => {
         const frame = v830Frame([{code: 0, events: [{type: "message", attributes: []}, orderEvent(type, IBC_MARKET)]}]);
 
-        expect(getMarketOrderEvents(frame, IBC_MARKET)).toHaveLength(1);
-        expect(getMarketOrderEvents(frame, FMC_MARKET)).toHaveLength(0);
+        expect(blockChangesMarket(frame, IBC_MARKET)).toBe(true);
+        expect(blockChangesMarket(frame, FMC_MARKET)).toBe(false);
     });
 
     it("matches market ids exactly, not as prefix or substring", () => {
@@ -72,6 +76,12 @@ describe("getMarketOrderEvents", () => {
 
         expect(blockChangesMarket(frame, IBC_MARKET)).toBe(false);
         expect(blockChangesMarket(frame, FMC_MARKET)).toBe(true);
+    });
+
+    it("counts the events of a tx result without a code field", () => {
+        const frame = v830Frame([{events: [orderEvent("OrderSavedEvent", IBC_MARKET)]}]);
+
+        expect(blockChangesMarket(frame, IBC_MARKET)).toBe(true);
     });
 
     it("reads txs_results as a fallback key", () => {

@@ -4,9 +4,9 @@
 // result_finalize_block.tx_results[*].events. Chain v8.2.0 emitted them at block level
 // (result_finalize_block.events). Both places are read, so one rule covers both chains.
 
-export const ORDER_EVENT_PREFIX = "bze.tradebin.Order";
+const ORDER_EVENT_PREFIX = "bze.tradebin.Order";
 
-export interface BlockEvent {
+interface BlockEvent {
     type: string;
     attributes?: ReadonlyArray<{ key: string; value?: string | null }>;
 }
@@ -52,7 +52,7 @@ const blockEvents = (wsData: any): BlockEvent[] => {
 };
 
 // The order events of the given market found in a NewBlock frame.
-export const getMarketOrderEvents = (wsData: any, marketId: string): BlockEvent[] => {
+const getMarketOrderEvents = (wsData: any, marketId: string): BlockEvent[] => {
     if (!marketId) {
         return [];
     }
@@ -64,7 +64,7 @@ export const getMarketOrderEvents = (wsData: any, marketId: string): BlockEvent[
     );
 };
 
-export const blockChangesMarket = (wsData: any, marketId: string): boolean =>
+const blockChangesMarket = (wsData: any, marketId: string): boolean =>
     getMarketOrderEvents(wsData, marketId).length > 0;
 
 // Builds a NewBlock frame handler that calls onMarketChanged once for every block

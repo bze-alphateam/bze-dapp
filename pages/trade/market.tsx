@@ -372,7 +372,7 @@ export default function MarketPair() {
     refreshMarketRef.current = {all: refreshMarket, chart: loadChart};
 
     // the user's own cancel or cancel-all finished, or one of the user's txs failed (e.g. the order was already gone)
-    const onOrderCancelled = useCallback(() => {
+    const onMarketRefresh = useCallback(() => {
         refreshMarketRef.current.all();
     }, []);
     const onChartChange = useCallback((ct: string) => setChartType(ct), []);
@@ -534,7 +534,7 @@ export default function MarketPair() {
                                 data={orderFormData}
                                 tokens={tokens}
                                 onOrderPlaced={onOrderPlaced}
-                                onOrderFailed={onOrderCancelled}
+                                onOrderFailed={onMarketRefresh}
                                 activeOrders={activeOrders !== undefined ? activeOrders : {
                                     buyOrders: [],
                                     sellOrders: []
@@ -548,7 +548,7 @@ export default function MarketPair() {
                                 tokens={tokens}
                                 loading={myOrders === undefined}
                                 orders={myOrders !== undefined ? myOrders : []}
-                                onOrderCancelled={onOrderCancelled}
+                                onOrderCancelled={onMarketRefresh}
                             />
                         </Box>
                     </Box>
