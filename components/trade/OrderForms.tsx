@@ -39,6 +39,8 @@ interface OrderFormsProps {
     data: OrderFormData;
     tokens: MarketPairTokens;
     onOrderPlaced?: () => void;
+    // the tx failed, e.g. an order it fills was already gone: reload the order lists
+    onOrderFailed?: () => void;
     activeOrders: ActiveOrders;
     loading: boolean;
     marketPrices?: MarketPrices;
@@ -287,7 +289,10 @@ export function OrderForms(props: OrderFormsProps) {
                 setPrice("");
                 setTotal("");
                 props.onOrderPlaced ? props.onOrderPlaced() : null;
-            }
+            },
+            onError: () => {
+                props.onOrderFailed ? props.onOrderFailed() : null;
+            },
         });
 
         setIsPendingSubmit(false);
@@ -332,7 +337,10 @@ export function OrderForms(props: OrderFormsProps) {
                 setPrice("");
                 setTotal("");
                 props.onOrderPlaced ? props.onOrderPlaced() : null;
-            }
+            },
+            onError: () => {
+                props.onOrderFailed ? props.onOrderFailed() : null;
+            },
         });
 
         setIsPendingSubmit(false);

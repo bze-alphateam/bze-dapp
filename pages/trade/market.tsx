@@ -51,7 +51,6 @@ import {
   OrderHistoryList
 } from "@/components/trade";
 import {EmptyOrderFormData, OrderFormData, OrderForms} from "@/components/trade/OrderForms";
-import {OrderCanceledEvent, OrderExecutedEvent, OrderSavedEvent} from "@bze/bzejs/bze/tradebin/events";
 import MarketPairListener from "@/services/listener/MarketPairListener";
 import {PriceBox, StatsBox, VolumeBox} from "@/components/trade/StatsBox";
 
@@ -360,11 +359,27 @@ export default function MarketPair() {
         const data = await getAddressHistory(address, marketId);
         setMyHistory(data);
     };
+    // Reloads what an order book change touches. Kept in a ref so the WebSocket listener and the
+    // memoized callbacks below always run the latest closure (current tokens, address, history).
+    const refreshMarket = () => {
+        fetchActiveOrders();
+        fetchMarketHistory();
+        fetchMyOrders();
+        // price, ticker and my history follow from the effect on the refreshed lists above
+        addDebounce("chart-delayed", 1000, () => refreshMarketRef.current.chart());
+    };
+    const refreshMarketRef = useRef({all: refreshMarket, chart: loadChart});
+    refreshMarketRef.current = {all: refreshMarket, chart: loadChart};
+
+    // the user's own cancel or cancel-all finished, or one of the user's txs failed (e.g. the order was already gone)
     const onOrderCancelled = useCallback(() => {
+        refreshMarketRef.current.all();
     }, []);
     const onChartChange = useCallback((ct: string) => setChartType(ct), []);
+    // the user's own create order or fill orders tx succeeded
     const onOrderPlaced = useCallback(() => {
-        setOrderFormData(EmptyOrderFormData)
+        setOrderFormData(EmptyOrderFormData);
+        refreshMarketRef.current.all();
     }, []);
 
     const onTickerClick = (baseDenom: string|undefined) => {
@@ -394,23 +409,9 @@ export default function MarketPair() {
 
         MarketPairListener.clearAllCallbacks();
         MarketPairListener.setMarketId(marketId);
-        MarketPairListener.addOnOrderCanceledCallback((event: OrderCanceledEvent) => {
-            fetchActiveOrders();
-            fetchMyOrders();
-        });
-        MarketPairListener.addOnOrderExecutedCallback((event: OrderExecutedEvent) => {
-            fetchActiveOrders();
-            fetchMarketHistory();
-            fetchMyOrders();
-            addDebounce("chart-delayed", 1000, loadChart);
-            loadMarketPrice();
-        });
-        MarketPairListener.addOnOrderSavedCallback((event: OrderSavedEvent) => {
-            fetchActiveOrders();
-            fetchMarketHistory();
-            fetchMyOrders();
-            loadChart();
-        });
+        // one refresh per block that changed this market, however many order events it holds;
+        // the market price follows from the refreshed history (see the effect on historyOrders)
+        MarketPairListener.addOnMarketChangedCallback(() => refreshMarketRef.current.all());
         MarketPairListener.start();
 
         fetchMyOrders();
@@ -533,6 +534,7 @@ export default function MarketPair() {
                                 data={orderFormData}
                                 tokens={tokens}
                                 onOrderPlaced={onOrderPlaced}
+                                onOrderFailed={onOrderCancelled}
                                 activeOrders={activeOrders !== undefined ? activeOrders : {
                                     buyOrders: [],
                                     sellOrders: []

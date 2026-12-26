@@ -13,6 +13,7 @@ export * from './OrderFills';
 export * from './OrderEvents';
 export * from './Mintable';
 export * from './Fee';
+export * from './Subdenom';
 
 export function getLogo(from: Asset | Chain) {
     return from.logo_URIs?.svg || from.logo_URIs?.png;

@@ -1,26 +1,24 @@
-import {OrderCanceledEvent, OrderExecutedEvent, OrderSavedEvent} from "@bze/bzejs/bze/tradebin/events";
-import {callbacksMultiCallMultiArgs, filterEventsFromWs} from "./Helper";
-import {parseOrderCanceledEvent, parseOrderExecutedEvent, parseOrderSavedEvent} from "@/utils";
+import {newMarketBlockHandler} from "./orderBookEvents";
 import TmWebSocket from "./WebSocket";
 
-const orderSavedEventQuery = (marketId: string) => `tm.event = 'NewBlock' AND bze.tradebin.OrderSavedEvent.market_id CONTAINS '${marketId}'`;
-const orderCanceledEventQuery = (marketId: string) => `tm.event = 'NewBlock' AND bze.tradebin.OrderCanceledEvent.market_id CONTAINS '${marketId}'`
-const orderExecutedEventQuery = (marketId: string) => `tm.event = 'NewBlock' AND bze.tradebin.OrderExecutedEvent.market_id CONTAINS '${marketId}'`;
+// One unfiltered NewBlock subscription: since chain v8.3.0 the order events are tx events,
+// and a "tm.event = 'NewBlock' AND <event attribute>" query only matches block level events.
+// It also keeps the shared socket well under CometBFT's default of 5 subscriptions per client.
+const NEW_BLOCK_QUERY = "tm.event = 'NewBlock'";
+const SUB_ID_NEW_BLOCK = 3;
 
-const SUB_ID_ORDER_SAVED = 3;
-const SUB_ID_ORDER_CANCELED = 4;
-const SUB_ID_ORDER_EXECUTED = 5;
-
-const TYPE_ORDER_SAVED_EVENT = 'bze.tradebin.OrderSavedEvent';
-const TYPE_ORDER_EXECUTED_EVENT = 'bze.tradebin.OrderExecutedEvent';
-const TYPE_ORDER_CANCELED_EVENT = 'bze.tradebin.OrderCanceledEvent';
+interface BlockSocket {
+    subscribe(id: number, query: string, callback: (e: any) => void): void;
+    unsubscribe(id: number): void;
+}
 
 class Listener {
     private isStarted: boolean = false;
     private marketId: string = "";
-    private orderSavedCallbacks: ((event: OrderSavedEvent) => void)[] = [];
-    private orderExecutedCallbacks: ((event: OrderExecutedEvent) => void)[] = [];
-    private orderCanceledCallbacks: ((event: OrderCanceledEvent) => void)[] = [];
+    private marketChangedCallbacks: (() => void)[] = [];
+
+    constructor(private readonly socket: BlockSocket) {
+    }
 
     setMarketId(marketId: string) {
         if (marketId === this.marketId) {
@@ -34,41 +32,26 @@ class Listener {
     }
 
     clearAllCallbacks(): void {
-        this.orderSavedCallbacks = [];
-        this.orderExecutedCallbacks = [];
-        this.orderCanceledCallbacks = [];
+        this.marketChangedCallbacks = [];
     }
 
-    addOnOrderExecutedCallback(cb: (event: OrderExecutedEvent) => void): void {
-        this.orderExecutedCallbacks.push(cb);
-    }
-
-    addOnOrderCanceledCallback(cb: (event: OrderCanceledEvent) => void): void {
-        this.orderCanceledCallbacks.push(cb);
-    }
-
-    addOnOrderSavedCallback(cb: (event: OrderSavedEvent) => void): void {
-        this.orderSavedCallbacks.push(cb);
+    // Called once per block that holds at least one order event of the current market.
+    addOnMarketChangedCallback(cb: () => void): void {
+        this.marketChangedCallbacks.push(cb);
     }
 
     start(): void {
-        if (this.isStarted) {
+        if (this.isStarted || this.marketId === "") {
             return;
         }
 
-        if (this.marketId !== "") {
-            TmWebSocket.subscribe(SUB_ID_ORDER_SAVED, orderSavedEventQuery(this.marketId), (e: any) => {
-                this.onOrderSaved(e)
-            });
-            TmWebSocket.subscribe(SUB_ID_ORDER_CANCELED, orderCanceledEventQuery(this.marketId), (e: any) => {
-                this.onOrderCancelled(e)
-            });
-            TmWebSocket.subscribe(SUB_ID_ORDER_EXECUTED, orderExecutedEventQuery(this.marketId), (e: any) => {
-                this.onOrderExecuted(e)
-            });
+        this.socket.subscribe(SUB_ID_NEW_BLOCK, NEW_BLOCK_QUERY, newMarketBlockHandler(this.marketId, () => {
+            for (const cb of this.marketChangedCallbacks) {
+                cb();
+            }
+        }));
 
-            this.isStarted = true;
-        }
+        this.isStarted = true;
     }
 
     stop(): void {
@@ -76,31 +59,11 @@ class Listener {
             return;
         }
 
-        if (this.marketId !== "") {
-            TmWebSocket.unsubscribe(SUB_ID_ORDER_SAVED);
-            TmWebSocket.unsubscribe(SUB_ID_ORDER_CANCELED);
-            TmWebSocket.unsubscribe(SUB_ID_ORDER_EXECUTED);
-
-            this.isStarted = false;
-        }
-    }
-
-    private onOrderSaved(e: any): void {
-        const ev = filterEventsFromWs(e, TYPE_ORDER_SAVED_EVENT, parseOrderSavedEvent);
-        callbacksMultiCallMultiArgs(this.orderSavedCallbacks ?? [], ev);
-    }
-
-    private onOrderExecuted(e: any): void {
-        const ev = filterEventsFromWs(e, TYPE_ORDER_EXECUTED_EVENT, parseOrderExecutedEvent);
-        callbacksMultiCallMultiArgs(this.orderExecutedCallbacks ?? [], ev);
-    }
-
-    private onOrderCancelled(e: any): void {
-        const ev = filterEventsFromWs(e, TYPE_ORDER_CANCELED_EVENT, parseOrderCanceledEvent);
-        callbacksMultiCallMultiArgs(this.orderCanceledCallbacks ?? [], ev);
+        this.socket.unsubscribe(SUB_ID_NEW_BLOCK);
+        this.isStarted = false;
     }
 }
 
-const MarketPairListener = new Listener();
+const MarketPairListener = new Listener(TmWebSocket);
 
 export default MarketPairListener;

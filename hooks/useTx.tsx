@@ -14,6 +14,8 @@ interface TxOptions {
     fee?: StdFee | null;
     toast?: Partial<CustomToast>;
     onSuccess?: (res: DeliverTxResponse) => void;
+    // called when the tx fails: failed simulation, failed DeliverTx or broadcast error
+    onError?: (error: string | undefined) => void;
     useDirectSign?: boolean;
     isIbc?: boolean;
 }
@@ -65,6 +67,7 @@ export const useTx = (chainName?: string) => {
                 description: prettyError(e?.message) || 'An unexpected error has occured',
                 type: 'error',
             });
+            if (options.onError) options.onError(e?.message);
             return;
         }
 
@@ -109,6 +112,7 @@ export const useTx = (chainName?: string) => {
                             type: 'error',
                             duration: 10000,
                         });
+                        if (options.onError) options.onError(res?.rawLog);
                     }
                 })
                 .catch((err: any) => {
@@ -119,6 +123,7 @@ export const useTx = (chainName?: string) => {
                         type: 'error',
                         duration: 10000,
                     });
+                    if (options.onError) options.onError(err?.message);
                 })
                 .finally(() => toast.close(broadcastToastId));
         } else {
