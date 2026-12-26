@@ -264,7 +264,11 @@ const MyOrdersListRow = memo((props: MyOrdersListRowProps) => {
             },
             onSuccess: () => {
                 props.onOrderCancel ? props.onOrderCancel() : null;
-            }
+            },
+            // e.g. the order was already filled, cancelled or merged: reload the list
+            onError: () => {
+                props.onOrderCancel ? props.onOrderCancel() : null;
+            },
         });
 
         setLoading(false);
@@ -380,7 +384,11 @@ export function MyOrdersList(props: MyOrdersProps) {
             },
             onSuccess: () => {
                 props.onOrderCancelled ? props.onOrderCancelled() : null;
-            }
+            },
+            // e.g. one of the orders was already filled, cancelled or merged: reload the list
+            onError: () => {
+                props.onOrderCancelled ? props.onOrderCancelled() : null;
+            },
         });
 
         setLoading(false);

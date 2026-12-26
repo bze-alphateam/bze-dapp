@@ -1,3 +1,5 @@
+import {SUBDENOM_RULE_TEXT} from "./Subdenom";
+
 // Friendly copy for chain refusals. The chain's raw texts are matched by substring
 // (the SDK wraps them with prefixes such as "failed to execute message; message index: 0: ...").
 // More specific keys must stay before the generic ones: the first match wins.
@@ -16,7 +18,11 @@ const errorsMap: Array<[string, string]> = [
     // non-mintable factory token
     ["minting is disabled for this denom", "Minting is turned off for this token, so no new supply can be created."],
     ["minting is disabled", "Minting is turned off for this token, so no new supply can be created."],
-    ["order not found", "This order no longer exists: it may have been filled or cancelled already. Refresh the page."],
+    // token factory create denom: the name rule the chain enforces
+    ["invalid subdenom", SUBDENOM_RULE_TEXT],
+    ["subdenom too long", SUBDENOM_RULE_TEXT],
+    ["attempting to create a denom that already exists", "A token with this name already exists in your wallet's tokens. Choose another name."],
+    ["order not found", "This order no longer exists. It was filled, cancelled or merged into a newer order at the same price. The list has been refreshed."],
     ["insufficient funds", "You don't have enough balance for this transaction (including fees)."],
 ];
 

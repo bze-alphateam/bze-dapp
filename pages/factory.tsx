@@ -4,7 +4,7 @@ import {SearchInput} from "@/components/common/Input";
 import AssetList from "@/components/common/AssetList";
 import {useEffect, useState} from "react";
 import {getFactoryTokens, getTokenFactoryParams, resetAllTokensCache, sortAssets, Token} from "@/services";
-import {getChainName, prettyFee} from "@/utils";
+import {getChainName, isValidSubdenom, prettyFee, SUBDENOM_RULE_TEXT} from "@/utils";
 import {useChain, useWallet} from "@cosmos-kit/react";
 import {WalletStatus} from "cosmos-kit";
 import WalletConnectCallout from "@/components/wallet/WalletCallout";
@@ -14,7 +14,6 @@ import {bze} from '@bze/bzejs';
 import {DeliverTxResponse} from "@cosmjs/stargate";
 import {useRouter} from "next/router";
 
-const minDenomLength = 2;
 const {createDenom} = bze.tokenfactory.MessageComposer.withTypeUrl;
 
 interface CreateTokenFormProps {
@@ -26,6 +25,7 @@ interface CreateTokenFormProps {
 function CreateTokenForm({props}: { props: CreateTokenFormProps }) {
     const [formDenom, setFormDenom] = useState<string>("");
     const [inputIntent, setInputIntent] = useState<"default" | "error">("default");
+    const [denomError, setDenomError] = useState<string | undefined>();
     const [submitPending, setSubmitPending] = useState<boolean>(false);
 
     const {address} = useChain(getChainName());
@@ -37,6 +37,7 @@ function CreateTokenForm({props}: { props: CreateTokenFormProps }) {
     const onFormDenomChange = (text: string) => {
         setFormDenom(text);
         setInputIntent("default");
+        setDenomError(undefined);
     }
 
     const validate = (): boolean => {
@@ -49,11 +50,8 @@ function CreateTokenForm({props}: { props: CreateTokenFormProps }) {
             return false;
         }
 
-        if (formDenom.length < minDenomLength) {
-            toast({
-                type: 'error',
-                title: `Denomination should be at least ${minDenomLength} characters long!`
-            })
+        if (!isValidSubdenom(formDenom)) {
+            setDenomError(SUBDENOM_RULE_TEXT);
 
             return false;
         }
@@ -106,6 +104,9 @@ function CreateTokenForm({props}: { props: CreateTokenFormProps }) {
                 intent={inputIntent}
                 disabled={submitPending}
             />
+            {denomError &&
+                <Text fontSize={'$sm'} color={'$red300'} attributes={{marginTop: '$2'}}>{denomError}</Text>
+            }
             <Callout
                 attributes={{
                     width: '$auto',
